@@ -145,6 +145,30 @@ export default defineSchema({
     at: v.number(),
   }).index("by_repo", ["repo"]),
 
+  // The lane's comment board: notes pinned to a screen of the branch's preview app, left by
+  // anyone with the preview link and picked up by the agents on the lane. Keyed by repo and
+  // branch rather than lane id, so notes survive a lane being archived and restored.
+  laneComments: defineTable({
+    repo: v.string(),
+    branch: v.string(),
+    body: v.string(),
+    path: v.string(), // the page's path and query, e.g. "/feed?tab=new"
+    // Where the pin sits, as fractions of the viewport (0..1). Unset: a note on the whole screen.
+    x: v.optional(v.number()),
+    y: v.optional(v.number()),
+    viewport: v.optional(v.object({ w: v.number(), h: v.number() })),
+    author: v.optional(v.string()), // free text the commenter typed, not verified
+    persona: v.optional(v.string()), // the preview persona they were viewing as
+    sha: v.optional(v.string()), // the build they were looking at
+    userAgent: v.optional(v.string()),
+    screenshot: v.optional(v.id("_storage")),
+    status: v.union(v.literal("open"), v.literal("resolved")),
+    resolvedBy: v.optional(v.string()),
+    resolvedNote: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
+    at: v.number(),
+  }).index("by_repo_and_branch", ["repo", "branch"]),
+
   // Every key minted for a lane, so teardown can revoke them and the page can audit them.
   laneKeys: defineTable({
     laneId: v.id("lanes"),

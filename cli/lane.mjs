@@ -35,6 +35,8 @@ Usage: lane <command> [options]
   page                    Print the lane page URL
   pool [fill [--sha <sha>]]  Show the repo's warm spares; fill deploys <sha> (default HEAD) to them
                           (--default-branch: the default branch's newest commit; --wait: for new spares)
+  comments [--all|--resolved] [--json]   The branch's comment board: notes left on its preview app
+  comments resolve <id> [--note "..."]   Mark a note addressed (reopen <id> undoes it)
   pr-status [--pr N]      Post or update the lane status comment on the branch's PR (needs GITHUB_TOKEN)
   hook post-receive       Git post-receive hook: report pushes and run the deployer
 
@@ -1146,6 +1148,38 @@ async function prStatus() {
   log(`${mine ? "updated" : "posted"} lane status on ${repo}#${pr}`);
 }
 
+// ---------------------------------------------------------------- comment board
+
+async function comments() {
+  const repo = repoId();
+  const branch = branchName();
+  const sub = args._[1];
+  if (sub === "resolve" || sub === "reopen") {
+    const id = args._[2];
+    if (!id) die(`usage: lane comments ${sub} <id> [--note "..."]`);
+    await api("POST", "/api/lane/comments/resolve", {
+      repo, branch, id, status: sub === "resolve" ? "resolved" : "open",
+      note: typeof args.note === "string" ? args.note : undefined,
+    });
+    return log(`${sub === "resolve" ? "resolved" : "reopened"} ${id}`);
+  }
+  if (sub) die("usage: lane comments [resolve|reopen <id>] [--all|--resolved] [--json]");
+  const status = args.all ? "" : args.resolved ? "resolved" : "open";
+  const list = await api("GET", `/api/lane/comments?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(branch)}${status ? "&status=" + status : ""}`);
+  if (args.json) return console.log(JSON.stringify(list, null, 2));
+  if (!list.length) return console.log(`no ${status || ""} comments on ${branch}`.replace("  ", " "));
+  for (const c of list) {
+    const where = c.x === null ? "whole screen" : `pin at ${Math.round(c.x * 100)}%,${Math.round(c.y * 100)}%`;
+    const vp = c.viewport ? ` ${c.viewport.w}x${c.viewport.h}` : "";
+    console.log(`${c.id}  [${c.status}]  ${new Date(c.at).toISOString().slice(0, 16).replace("T", " ")}  ${c.author || "someone"}${c.persona ? " as " + c.persona : ""}`);
+    console.log(`  ${c.path}  (${where}${vp}${c.sha ? ", build " + short(c.sha) : ""})`);
+    for (const line of c.body.split("\n")) console.log("  > " + line);
+    if (c.screenshotUrl) console.log(`  screenshot ${c.screenshotUrl}`);
+    if (c.resolvedNote) console.log(`  resolved by ${c.resolvedBy}: ${c.resolvedNote}`);
+    console.log("");
+  }
+}
+
 // ---------------------------------------------------------------- main
 
 const commands = {
@@ -1175,6 +1209,7 @@ const commands = {
   restore: () => up(),
   page: async () => console.log(pageUrl(repoId(), branchName())),
   pool,
+  comments,
   "pr-status": prStatus,
   hook: async () => {
     if (args._[1] !== "post-receive") die("usage: lane hook post-receive");

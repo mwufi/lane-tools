@@ -73,6 +73,13 @@ plane URL and token from `~/.config/lane/`, and `lane` keeps `.lane/` and `.env.
   there are no snapshots and lanes run the setup functions. The newest two are kept. A snapshot records how
   long the setup functions took and how long its last import took; once an import is the slower of the two,
   lanes run the setup functions instead (Cosign's ~600-table snapshot imported in 459s against 172s of setup).
+- Comment board: a branch's preview app (the frontend, e.g. a Vercel preview) can post notes pinned to a
+  screen with `POST /api/comments` and read them back with `GET /api/comments`, with no token, so anyone with
+  the preview link can comment. Only requests whose `Origin` is an https `*.vercel.app` host, localhost, or
+  matches the `LANE_COMMENT_ORIGINS` env regex are accepted, only for registered repos, at most 120 notes per
+  branch per hour, screenshots (via `POST /api/comments/upload-url`) images under 3 MB. Notes are keyed by
+  repo and branch, so they outlive an archive. Agents read them with `lane comments` and mark them done with
+  `lane comments resolve <id> --note "..."`; the lane page lists them.
 
 ## Setup (once per team)
 
