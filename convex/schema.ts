@@ -146,7 +146,7 @@ export default defineSchema({
   }).index("by_repo", ["repo"]),
 
   // The lane's comment board: notes pinned to a screen of the branch's preview app, left by
-  // anyone with the preview link and picked up by the agents on the lane. Keyed by repo and
+  // reviewers on the preview app (relayed by its server with a lane token) and picked up by the agents on the lane. Keyed by repo and
   // branch rather than lane id, so notes survive a lane being archived and restored.
   laneComments: defineTable({
     repo: v.string(),

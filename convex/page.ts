@@ -472,7 +472,7 @@ function renderLane(v) {
       (c.screenshotUrl ? ' <a href="' + esc(c.screenshotUrl) + '" target="_blank">screenshot</a>' : '') +
       '</td><td class="sub">' + esc(c.author || "someone") + (c.persona ? ' as ' + esc(c.persona) : '') + '</td><td class="sub">' + ago(c.at) + '</td><td>' + pill(c.status === "open" ? "waiting" : "ready", c.status) + '</td></tr>';
   }
-  if (!notes.length) h += '<tr><td colspan="5" class="sub">No comments yet. Anyone with the preview link can leave one with the Comment button; agents read them with <code>lane comments</code>.</td></tr>';
+  if (!notes.length) h += '<tr><td colspan="5" class="sub">No comments yet. Reviewers signed in on the preview app leave them with the Comment button; agents read them with <code>lane comments</code>.</td></tr>';
   h += '</table></div>';
   h += '<h2>Backend</h2><div class="card pad kvs">' +
     '<b>Convex</b>' + (l.deploymentUrl ? '<a href="' + esc(l.dashboardUrl) + '" target="_blank">' + esc(l.deploymentName) + '</a>' : '<span class="sub">none</span>') +

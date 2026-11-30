@@ -618,26 +618,9 @@ http.route({
 // ---------------------------------------------------------------- lanes
 
 // ---------------------------------------------------------------- comment board
-// The preview app posts here with no token: anyone with the preview link can leave a note.
-// The browser's Origin must be a preview origin (any https *.vercel.app, localhost, or the
-// LANE_COMMENT_ORIGINS regex). A script can fake an Origin, so the real limits are the
-// per-branch rate limit, size caps and that only registered repos accept comments.
-
-const DEFAULT_COMMENT_ORIGINS = /^(https:\/\/[a-z0-9-]+\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
-
-function commentOrigin(req: Request) {
-  const origin = req.headers.get("origin") ?? "";
-  const extra = process.env.LANE_COMMENT_ORIGINS;
-  let ok = DEFAULT_COMMENT_ORIGINS.test(origin);
-  if (!ok && extra) {
-    try {
-      ok = new RegExp(`^(?:${extra})$`).test(origin);
-    } catch {
-      ok = false;
-    }
-  }
-  if (!ok) throw new HttpError(403, "comments are only accepted from preview apps");
-}
+// Notes pinned on a branch's preview app. Every route needs a lane token: the preview app's
+// server holds one (minted on the Tokens tab) and relays notes from signed-in reviewers, so
+// browsers never talk to lane-control directly. Agents read and resolve with their own token.
 
 function fractionArg(b: Record<string, unknown>, k: string): number | undefined {
   const val = b[k];
@@ -656,14 +639,14 @@ function laneArgs(req: Request) {
   return { repo, branch, status: status ?? undefined } as { repo: string; branch: string; status?: "open" | "resolved" };
 }
 
-route("/api/comments/upload-url", "POST", async (ctx, req) => {
-  commentOrigin(req);
+route("/api/lane/comments/upload-url", "POST", async (ctx, req) => {
+  await authed(ctx, req);
   const b = await body(req);
   return { uploadUrl: await ctx.runMutation(internal.comments.uploadUrl, { repo: str(b, "repo") }) };
 });
 
-route("/api/comments", "POST", async (ctx, req) => {
-  commentOrigin(req);
+route("/api/lane/comments", "POST", async (ctx, req) => {
+  await authed(ctx, req);
   const b = await body(req);
   const text = b.body;
   if (typeof text !== "string" || !text.trim() || text.length > 4_000) throw new HttpError(400, '"body" must be 1 to 4000 characters');
@@ -681,20 +664,13 @@ route("/api/comments", "POST", async (ctx, req) => {
     author: optStr(b, "author"),
     persona: optStr(b, "persona"),
     sha: optStr(b, "sha"),
-    userAgent: (req.headers.get("user-agent") ?? "").slice(0, 300) || undefined,
+    userAgent: optStr(b, "userAgent")?.slice(0, 300),
     screenshot: (optStr(b, "screenshot") as Id<"_storage"> | undefined),
     now: Date.now(),
   });
   return { id };
 });
 
-// Public read, so everyone on the preview sees the pins. Same origin rule as posting.
-route("/api/comments", "GET", async (ctx, req) => {
-  commentOrigin(req);
-  return await ctx.runQuery(internal.comments.list, laneArgs(req));
-});
-
-// Agents: the same board with a lane token, from anywhere (the CLI, a cloud VM).
 route("/api/lane/comments", "GET", async (ctx, req) => {
   await authed(ctx, req);
   return await ctx.runQuery(internal.comments.list, laneArgs(req));
