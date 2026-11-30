@@ -11,6 +11,7 @@
 import type * as admin from "../admin.js";
 import type * as adminPage from "../adminPage.js";
 import type * as adminPanel from "../adminPanel.js";
+import type * as comments from "../comments.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lanes from "../lanes.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   adminPage: typeof adminPage;
   adminPanel: typeof adminPanel;
+  comments: typeof comments;
   crons: typeof crons;
   http: typeof http;
   lanes: typeof lanes;

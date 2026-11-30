@@ -77,6 +77,8 @@ function bool(b: Record<string, unknown>, k: string): boolean {
   return b[k] === true;
 }
 
+const preflight = new Set<string>(); // one OPTIONS route per path, even with GET and POST on it
+
 function route(
   path: string,
   method: "GET" | "POST",
@@ -95,6 +97,8 @@ function route(
       }
     }),
   });
+  if (preflight.has(path)) return;
+  preflight.add(path);
   http.route({
     path,
     method: "OPTIONS",
@@ -612,6 +616,82 @@ http.route({
 });
 
 // ---------------------------------------------------------------- lanes
+
+// ---------------------------------------------------------------- comment board
+// Notes pinned on a branch's preview app. Every route needs a lane token: the preview app's
+// server holds one (minted on the Tokens tab) and relays notes from signed-in reviewers, so
+// browsers never talk to lane-control directly. Agents read and resolve with their own token.
+
+function fractionArg(b: Record<string, unknown>, k: string): number | undefined {
+  const val = b[k];
+  if (val === undefined || val === null) return undefined;
+  if (typeof val !== "number" || !(val >= 0 && val <= 1)) throw new HttpError(400, `"${k}" must be between 0 and 1`);
+  return val;
+}
+
+function laneArgs(req: Request) {
+  const u = new URL(req.url);
+  const repo = u.searchParams.get("repo");
+  const branch = u.searchParams.get("branch");
+  if (!repo || !branch) throw new HttpError(400, "repo and branch are required");
+  const status = u.searchParams.get("status");
+  if (status !== null && status !== "open" && status !== "resolved") throw new HttpError(400, "status is open or resolved");
+  return { repo, branch, status: status ?? undefined } as { repo: string; branch: string; status?: "open" | "resolved" };
+}
+
+route("/api/lane/comments/upload-url", "POST", async (ctx, req) => {
+  await authed(ctx, req);
+  const b = await body(req);
+  return { uploadUrl: await ctx.runMutation(internal.comments.uploadUrl, { repo: str(b, "repo") }) };
+});
+
+route("/api/lane/comments", "POST", async (ctx, req) => {
+  await authed(ctx, req);
+  const b = await body(req);
+  const text = b.body;
+  if (typeof text !== "string" || !text.trim() || text.length > 4_000) throw new HttpError(400, '"body" must be 1 to 4000 characters');
+  const vp = b.viewport as { w?: unknown; h?: unknown; doc?: unknown } | undefined;
+  const px = (n: unknown, max: number) => typeof n === "number" && n > 0 && n < max ? Math.round(n) : undefined;
+  const w = px(vp?.w, 20_000), h = px(vp?.h, 20_000), doc = px(vp?.doc, 1_000_000);
+  const viewport = w && h ? { w, h, ...(doc ? { doc } : {}) } : undefined;
+  const id = await ctx.runMutation(internal.comments.create, {
+    repo: str(b, "repo"),
+    branch: str(b, "branch"),
+    body: text,
+    path: str(b, "path"),
+    x: fractionArg(b, "x"),
+    y: fractionArg(b, "y"),
+    viewport,
+    author: optStr(b, "author"),
+    persona: optStr(b, "persona"),
+    sha: optStr(b, "sha"),
+    userAgent: optStr(b, "userAgent")?.slice(0, 300),
+    screenshot: (optStr(b, "screenshot") as Id<"_storage"> | undefined),
+    now: Date.now(),
+  });
+  return { id };
+});
+
+route("/api/lane/comments", "GET", async (ctx, req) => {
+  await authed(ctx, req);
+  return await ctx.runQuery(internal.comments.list, laneArgs(req));
+});
+
+route("/api/lane/comments/resolve", "POST", async (ctx, req) => {
+  const person = await authed(ctx, req);
+  const b = await body(req);
+  const status = b.status === "open" ? "open" : "resolved";
+  await ctx.runMutation(internal.comments.setStatus, {
+    repo: str(b, "repo"),
+    branch: str(b, "branch"),
+    id: str(b, "id"),
+    status,
+    by: person,
+    note: optStr(b, "note"),
+    now: Date.now(),
+  });
+  return { ok: true };
+});
 
 route("/api/whoami", "GET", async (ctx, req) => ({ person: await authed(ctx, req) }));
 

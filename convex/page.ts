@@ -463,6 +463,17 @@ function renderLane(v) {
   }
   if (!agents.length) h += '<tr><td colspan="7" class="sub">No agents yet. Each agent runs <code>lane join --task "…"</code>.</td></tr>';
   h += '</table></div>';
+  const notes = v.comments || [];
+  const open = notes.filter((c) => c.status === "open").length;
+  h += '<h2>Comments <span class="sub">· ' + open + ' open, left on the preview app</span></h2><div class="card tablewrap"><table><tr><th>Note</th><th>Screen</th><th>From</th><th>When</th><th>Status</th></tr>';
+  for (const c of notes) {
+    h += '<tr><td>' + esc(c.body).replace(/\\n/g, "<br>") + (c.resolvedNote ? '<div class="sub">' + esc(c.resolvedBy) + ': ' + esc(c.resolvedNote) + '</div>' : '') +
+      '</td><td class="mono">' + esc(c.path) + (c.viewport ? ' <span class="sub">' + c.viewport.w + '×' + c.viewport.h + '</span>' : '') +
+      (c.screenshotUrl ? ' <a href="' + esc(c.screenshotUrl) + '" target="_blank">screenshot</a>' : '') +
+      '</td><td class="sub">' + esc(c.author || "someone") + (c.persona ? ' as ' + esc(c.persona) : '') + '</td><td class="sub">' + ago(c.at) + '</td><td>' + pill(c.status === "open" ? "waiting" : "ready", c.status) + '</td></tr>';
+  }
+  if (!notes.length) h += '<tr><td colspan="5" class="sub">No comments yet. Reviewers signed in on the preview app leave them with the Comment button; agents read them with <code>lane comments</code>.</td></tr>';
+  h += '</table></div>';
   h += '<h2>Backend</h2><div class="card pad kvs">' +
     '<b>Convex</b>' + (l.deploymentUrl ? '<a href="' + esc(l.dashboardUrl) + '" target="_blank">' + esc(l.deploymentName) + '</a>' : '<span class="sub">none</span>') +
     '<b>Client URL</b><span class="mono">' + esc(l.deploymentUrl || "–") + '</span>' +

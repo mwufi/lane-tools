@@ -578,6 +578,18 @@ export const view = internalQuery({
         lastSha: a.lastSha ?? null,
       })),
       events: current.map((e) => ({ type: e.type, actor: e.actor, detail: e.detail, at: e.at })),
+      comments: await Promise.all(
+        (await ctx.db
+          .query("laneComments")
+          .withIndex("by_repo_and_branch", (q) => q.eq("repo", repo).eq("branch", branch))
+          .order("desc")
+          .take(50)).map(async (c) => ({
+          id: c._id, body: c.body, path: c.path, author: c.author ?? null, persona: c.persona ?? null,
+          status: c.status, at: c.at, resolvedBy: c.resolvedBy ?? null, resolvedNote: c.resolvedNote ?? null,
+          viewport: c.viewport ?? null,
+          screenshotUrl: c.screenshot ? await ctx.storage.getUrl(c.screenshot) : null,
+        })),
+      ),
     };
   },
 });
