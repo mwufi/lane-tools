@@ -650,9 +650,10 @@ route("/api/lane/comments", "POST", async (ctx, req) => {
   const b = await body(req);
   const text = b.body;
   if (typeof text !== "string" || !text.trim() || text.length > 4_000) throw new HttpError(400, '"body" must be 1 to 4000 characters');
-  const vp = b.viewport as { w?: unknown; h?: unknown } | undefined;
-  const viewport = vp && typeof vp.w === "number" && typeof vp.h === "number" && vp.w > 0 && vp.h > 0 && vp.w < 20_000 && vp.h < 20_000
-    ? { w: Math.round(vp.w), h: Math.round(vp.h) } : undefined;
+  const vp = b.viewport as { w?: unknown; h?: unknown; doc?: unknown } | undefined;
+  const px = (n: unknown, max: number) => typeof n === "number" && n > 0 && n < max ? Math.round(n) : undefined;
+  const w = px(vp?.w, 20_000), h = px(vp?.h, 20_000), doc = px(vp?.doc, 1_000_000);
+  const viewport = w && h ? { w, h, ...(doc ? { doc } : {}) } : undefined;
   const id = await ctx.runMutation(internal.comments.create, {
     repo: str(b, "repo"),
     branch: str(b, "branch"),

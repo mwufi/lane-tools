@@ -32,7 +32,7 @@ export const create = internalMutation({
     path: v.string(),
     x: fraction,
     y: fraction,
-    viewport: v.optional(v.object({ w: v.number(), h: v.number() })),
+    viewport: v.optional(v.object({ w: v.number(), h: v.number(), doc: v.optional(v.number()) })),
     author: v.optional(v.string()),
     persona: v.optional(v.string()),
     sha: v.optional(v.string()),

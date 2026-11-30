@@ -153,10 +153,11 @@ export default defineSchema({
     branch: v.string(),
     body: v.string(),
     path: v.string(), // the page's path and query, e.g. "/feed?tab=new"
-    // Where the pin sits, as fractions of the viewport (0..1). Unset: a note on the whole screen.
+    // Where the pin sits: x as a fraction of the viewport width, y as a fraction of the page
+    // height (viewport.doc when given, else the viewport height). Unset: the whole screen.
     x: v.optional(v.number()),
     y: v.optional(v.number()),
-    viewport: v.optional(v.object({ w: v.number(), h: v.number() })),
+    viewport: v.optional(v.object({ w: v.number(), h: v.number(), doc: v.optional(v.number()) })),
     author: v.optional(v.string()), // free text the commenter typed, not verified
     persona: v.optional(v.string()), // the preview persona they were viewing as
     sha: v.optional(v.string()), // the build they were looking at
